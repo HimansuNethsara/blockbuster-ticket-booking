@@ -57,6 +57,20 @@ The backend is powered by Java Servlets and Hibernate ORM mapping to a MySQL dat
 | :---: | :---: |
 | <img src="assets/admin-dashboard.png" alt="Admin Panel"> | <img src="assets/movie-buy-ticket-page.png" alt="Ticket"> |
 
+## 🔄 Booking & Payment Lifecycle
+
+The core strength of this application is its robust, transactional reservation pipeline. Here is how the system prevents double-booking and handles payments:
+
+1. **Seat Reservation (45-Minute Cart):** When a user adds a ticket to their cart, the system locks the seat quantity in the database for **45 minutes**. If the user does not complete checkout within this window, the reservation automatically expires, and the seats become available for others.
+2. **Checkout Initiation:** Upon proceeding to checkout, the cart is converted into a `Pending` Booking, and the user is redirected to the PayHere payment gateway.
+3. **Payment Callback (Asynchronous):** PayHere processes the payment and sends an asynchronous server-to-server POST request to our `/VerifyPayments` endpoint.
+4. **Verification & Ticketing:** The Servlet verifies the MD5 cryptographic signature to ensure the payment is authentic. It then updates the Booking status to `CONFIRMED`, generates a PDF ticket using OpenPDF, and sends it to the customer's email via JavaMail.
+
+**Architecture Flow Diagram:**
+<p align="center">
+  <img src="assets/architecture-flow.png" width="800" alt="Booking and Payment Flow">
+</p>
+
 ## 🗄️ Database Schema
 
 The application uses a robust relational database (`block_buster`) mapped via Hibernate. 
@@ -81,10 +95,7 @@ The system follows a **classic monolithic MVC architecture**:
 1. **Presentation Layer:** Static HTML/CSS/JS pages interacting with Servlets via AJAX. Uses Bootstrap for responsive design.
 2. **Controller Layer (Servlets):** Processes HTTP requests, manages sessions (using `HttpSession`), and uses `Gson` to return JSON responses. `Servlet Filters` protect secure routes.
 3. **Business/Data Layer (Hibernate):** `HibernateUtil` manages the SessionFactory. Transactions handle atomic seat reservations and checkout logic.
-4. **Payment & Ticketing Pipeline:** 
-   - User submits checkout → Pending booking created → PayHere payload returned.
-   - PayHere posts notification to `/VerifyPayments`.
-   - System verifies MD5 signature → Generates PDF via OpenPDF → Emails ticket via JavaMail.
+4. **External Services:** Integration with PayHere (payments) and Gmail SMTP (email delivery).
 
 ## 🚀 Known Limitations & Future Enhancements
 
